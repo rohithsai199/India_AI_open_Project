@@ -1,0 +1,10 @@
+{
+  "include": ["app", "tests", "scripts"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "extraPaths": [
+    "."
+  ],
+  "pythonVersion": "3.14",
+  "pythonPlatform": "Windows"
+}
