@@ -1,0 +1,28 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://tomato:tomato@postgres:5432/tomato_live
+      REDIS_URL: redis://redis:6379/0
+      ENABLE_EVAL_HOOKS: "true"
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      SECRET_KEY: change-me-in-production
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+      POSTGRES_DB: tomato_live
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

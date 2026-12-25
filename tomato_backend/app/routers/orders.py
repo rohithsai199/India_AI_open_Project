@@ -83,7 +83,7 @@ def _authorize_order_access(user: User, order: Order, db: Session) -> None:
 
 
 @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
-@limiter.limit("120/minute")
+@limiter.limit("600/minute")
 def create_order(
     request: Request,
     response: Response,

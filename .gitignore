@@ -1,20 +1,18 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-venv/
-.venv/
-env/
 .pytest_cache/
-
-# Environment & Local DBs
-.env
+.venv/
 *.db
-*.sqlite
-*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite*
 
-# IDE
-.vscode/
-.idea/
+# Node / Frontend
+node_modules/
+dist/
+
+# Env
+.env
+tomato_backend/.env
+tomato_frontend/.env

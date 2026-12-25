@@ -1,0 +1,7 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}\\tomato_backend\\.venv\\Scripts\\python.exe",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}\\tomato_backend",
+    "${workspaceFolder}\\tomato_backend\\.venv\\Lib\\site-packages"
+  ]
+}

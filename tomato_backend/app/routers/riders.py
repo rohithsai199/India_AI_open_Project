@@ -49,10 +49,15 @@ async def update_rider_location(
     rider = _authorize_rider(current_user, rider_id, db)
 
     now = location_store.update_location(rider.id, payload.lat, payload.lng)
-    rider.lat = payload.lat
-    rider.lng = payload.lng
-    rider.last_seen_at = now
-    db.commit()
+    # Debounce cold SQL checkpoint (every 15s) so high-frequency 5s pings scale on Redis GEO / memory
+    if (
+        rider.last_seen_at is None
+        or (now - rider.last_seen_at).total_seconds() >= 15
+    ):
+        rider.lat = payload.lat
+        rider.lng = payload.lng
+        rider.last_seen_at = now
+        db.commit()
 
     # Broadcast updated location and ETA to any live tracking subscribers of active orders
     active_orders = (
