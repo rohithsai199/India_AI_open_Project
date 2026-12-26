@@ -39,7 +39,12 @@ class RiderLocationStore:
         try:
             import redis
 
-            client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+            client = redis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+            )
             client.ping()
             self._redis = client
             logger.info("RiderLocationStore connected to Redis GEO")

@@ -177,7 +177,9 @@ async def main():
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 await run_simulation(client, args.orders, args.riders)
     else:
-        async with httpx.AsyncClient(base_url=args.base_url, timeout=60.0) as client:
+        async with httpx.AsyncClient(base_url=args.base_url, timeout=90.0) as client:
+            print(f"Warming up {args.base_url}/health...")
+            await client.get("/health")
             await run_simulation(client, args.orders, args.riders)
 
 
