@@ -91,7 +91,20 @@ class DispatchWorker:
                 break
 
             try:
-                await self._dispatch_order(order_id)
+                offer_id, requeue_delay = await asyncio.to_thread(
+                    self._dispatch_order_sync, order_id
+                )
+                if offer_id is not None:
+                    timeout_task = asyncio.create_task(
+                        self._expire_offer_after_timeout(
+                            offer_id, order_id, settings.DISPATCH_OFFER_TIMEOUT_SECONDS
+                        )
+                    )
+                    self._timeout_tasks[offer_id] = timeout_task
+                elif requeue_delay is not None:
+                    asyncio.create_task(
+                        self._requeue_after_delay(order_id, delay=requeue_delay)
+                    )
             except Exception as exc:
                 logger.exception(f"Dispatch error for order {order_id}: {exc}")
             finally:
@@ -145,11 +158,11 @@ class DispatchWorker:
             return True, group_id
         return False, None
 
-    async def _dispatch_order(self, order_id: int) -> None:
+    def _dispatch_order_sync(self, order_id: int) -> Tuple[Optional[int], Optional[float]]:
         with SessionLocal() as db:
             order = db.query(Order).filter(Order.id == order_id).first()
             if not order or order.status != "READY" or order.rider_id is not None:
-                return
+                return None, None
 
             # Skip if there is already an active PENDING offer for this order
             now = utcnow()
@@ -163,13 +176,13 @@ class DispatchWorker:
                 .first()
             )
             if active_offer:
-                return
+                return None, None
 
             restaurant = (
                 db.query(Restaurant).filter(Restaurant.id == order.restaurant_id).first()
             )
             if not restaurant:
-                return
+                return None, None
 
             # Exclude riders who already got an offer for this order that expired/rejected
             tried_rider_ids: Set[int] = {
@@ -237,17 +250,24 @@ class DispatchWorker:
                     batch_group = grp
 
             if not chosen_rider:
-                # Retry shortly if no rider is currently available
-                db.add(
-                    OrderEvent(
-                        order_id=order.id,
-                        event_type="dispatch.no_rider",
-                        details_json=json.dumps({"tried": len(tried_rider_ids), "surge": surge}),
+                no_rider_count = (
+                    db.query(OrderEvent)
+                    .filter(
+                        OrderEvent.order_id == order.id,
+                        OrderEvent.event_type == "dispatch.no_rider",
                     )
+                    .count()
                 )
-                db.commit()
-                asyncio.create_task(self._requeue_after_delay(order_id, delay=2.0))
-                return
+                if no_rider_count == 0:
+                    db.add(
+                        OrderEvent(
+                            order_id=order.id,
+                            event_type="dispatch.no_rider",
+                            details_json=json.dumps({"tried": len(tried_rider_ids), "surge": surge}),
+                        )
+                    )
+                    db.commit()
+                return None, 10.0
 
             attempt_num = (
                 db.query(DispatchOffer)
@@ -286,14 +306,7 @@ class DispatchWorker:
             )
             db.commit()
             db.refresh(offer)
-
-            # Schedule timeout handler
-            timeout_task = asyncio.create_task(
-                self._expire_offer_after_timeout(
-                    offer.id, order.id, settings.DISPATCH_OFFER_TIMEOUT_SECONDS
-                )
-            )
-            self._timeout_tasks[offer.id] = timeout_task
+            return offer.id, None
 
     async def _requeue_after_delay(self, order_id: int, delay: float) -> None:
         try:
