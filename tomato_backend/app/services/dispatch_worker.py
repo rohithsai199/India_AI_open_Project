@@ -225,7 +225,7 @@ class DispatchWorker:
             # Update surge multiplier on order
             surge = self._compute_surge_multiplier(db, len(nearest))
             if order.surge_multiplier != surge:
-                order.surge_multiplier = surge
+                setattr(order, "surge_multiplier", surge)
 
             chosen_rider: Optional[Rider] = None
             chosen_dist: float = 0.0
@@ -285,7 +285,7 @@ class DispatchWorker:
                 expires_at=expires_at,
             )
             if batch_group:
-                order.batch_group_id = batch_group
+                setattr(order, "batch_group_id", batch_group)
 
             db.add(offer)
             db.add(
@@ -331,7 +331,7 @@ class DispatchWorker:
                     )
                     .values(status="EXPIRED", responded_at=now)
                 )
-                if res.rowcount > 0:
+                if (getattr(res, "rowcount", 0) or 0) > 0:
                     db.add(
                         OrderEvent(
                             order_id=order_id,
@@ -384,8 +384,8 @@ class DispatchWorker:
                     message=f"Offer is already {offer.status}",
                 )
             if offer.expires_at <= now:
-                offer.status = "EXPIRED"
-                offer.responded_at = now
+                setattr(offer, "status", "EXPIRED")
+                setattr(offer, "responded_at", now)
                 db.commit()
                 await self.enqueue_order(offer.order_id)
                 raise APIError(
@@ -400,7 +400,7 @@ class DispatchWorker:
                 .where(Rider.id == rider_id, Rider.active_orders < Rider.capacity)
                 .values(active_orders=Rider.active_orders + 1)
             )
-            if cap_res.rowcount == 0:
+            if (getattr(cap_res, "rowcount", 0) or 0) == 0:
                 db.rollback()
                 raise APIError(
                     status_code=409,
@@ -418,7 +418,7 @@ class DispatchWorker:
                 )
                 .values(rider_id=rider_id, updated_at=now)
             )
-            if ord_res.rowcount == 0:
+            if (getattr(ord_res, "rowcount", 0) or 0) == 0:
                 db.rollback()
                 raise APIError(
                     status_code=409,
@@ -435,7 +435,7 @@ class DispatchWorker:
                 )
                 .values(status="ACCEPTED", responded_at=now)
             )
-            if offer_res.rowcount == 0:
+            if (getattr(offer_res, "rowcount", 0) or 0) == 0:
                 db.rollback()
                 raise APIError(
                     status_code=409,
