@@ -38,6 +38,7 @@ export default function App() {
   const [supportReply, setSupportReply] = useState(null);
 
   // Rider state
+  const [selectedRiderIdx, setSelectedRiderIdx] = useState(0);
   const [riderLat, setRiderLat] = useState(12.9718);
   const [riderLng, setRiderLng] = useState(77.5948);
   const [autoPing, setAutoPing] = useState(false);
@@ -166,7 +167,9 @@ export default function App() {
     if (!activeOrder || !actors) return;
     try {
       const token =
-        asRole === "restaurant" ? actors.restaurants[0].token : actors.riders[0].token;
+        asRole === "restaurant"
+          ? actors.restaurants[0].token
+          : actors.riders[selectedRiderIdx].token;
       const res = await api.post(
         `/api/orders/${activeOrder.id}/status`,
         { status: newStatus },
@@ -182,7 +185,7 @@ export default function App() {
   async function pingRiderLocation(latVal = riderLat, lngVal = riderLng) {
     if (!actors) return;
     try {
-      const rider = actors.riders[0];
+      const rider = actors.riders[selectedRiderIdx];
       await api.post(
         `/api/riders/${rider.id}/location`,
         { lat: Number(latVal), lng: Number(lngVal) },
@@ -208,31 +211,44 @@ export default function App() {
       });
     }, 5000);
     return () => clearInterval(id);
-  }, [autoPing, actors]);
+  }, [autoPing, actors, selectedRiderIdx]);
 
   async function fetchRiderOffers() {
     if (!actors) return;
     try {
-      const rider = actors.riders[0];
-      const res = await api.get(`/api/riders/${rider.id}/offers`, {
-        headers: authHeader(rider.token),
-      });
-      setRiderOffers(res.data.offers || []);
+      const allOffers = [];
+      for (let i = 0; i < actors.riders.length; i++) {
+        const r = actors.riders[i];
+        const res = await api.get(`/api/riders/${r.id}/offers`, {
+          headers: authHeader(r.token),
+        });
+        for (const off of res.data.offers || []) {
+          allOffers.push({ ...off, rider_id: r.id, rider_idx: i });
+        }
+      }
+      setRiderOffers(allOffers);
+      setStatusMsg(
+        allOffers.length > 0
+          ? `Found ${allOffers.length} pending offer(s)`
+          : "No pending offers right now (mark an order READY first)"
+      );
     } catch (err) {
       setStatusMsg(err.response?.data?.error?.message || err.message);
     }
   }
 
-  async function acceptOffer(offerId) {
+  async function acceptOffer(offer) {
     if (!actors) return;
     try {
-      const rider = actors.riders[0];
+      const idx = typeof offer.rider_idx === "number" ? offer.rider_idx : selectedRiderIdx;
+      const rider = actors.riders[idx] || actors.riders[0];
+      setSelectedRiderIdx(idx);
       const res = await api.post(
-        `/api/riders/${rider.id}/offers/${offerId}/accept`,
+        `/api/riders/${rider.id}/offers/${offer.offer_id}/accept`,
         {},
         { headers: authHeader(rider.token) }
       );
-      setStatusMsg(`Rider #${rider.id} accepted Offer #${offerId} for Order #${res.data.order_id}`);
+      setStatusMsg(`Rider #${rider.id} accepted Offer #${offer.offer_id} for Order #${res.data.order_id}`);
       fetchRiderOffers();
     } catch (err) {
       setStatusMsg(err.response?.data?.error?.message || err.message);
@@ -472,6 +488,20 @@ export default function App() {
             <h2>
               <MapPin size={18} /> Rider Location Pings (5s)
             </h2>
+            {actors && (
+              <div className="row">
+                <select
+                  value={selectedRiderIdx}
+                  onChange={(e) => setSelectedRiderIdx(Number(e.target.value))}
+                >
+                  {actors.riders.map((r, idx) => (
+                    <option key={r.id} value={idx}>
+                      Rider #{r.id} (capacity {r.capacity})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="row">
               <input
                 type="number"
@@ -533,13 +563,13 @@ export default function App() {
               <p className="muted">No pending offers. Mark an order READY to trigger dispatch.</p>
             ) : (
               riderOffers.map((off) => (
-                <div key={off.offer_id} className="row" style={{ alignItems: "center" }}>
+                <div key={`${off.rider_id}-${off.offer_id}`} className="row" style={{ alignItems: "center" }}>
                   <span>
-                    Offer #{off.offer_id} — Order #{off.order_id} ({off.distance_km} km)
+                    Rider #{off.rider_id} — Offer #{off.offer_id} (Order #{off.order_id}, {off.distance_km} km)
                   </span>
                   <button
                     className="primary"
-                    onClick={() => acceptOffer(off.offer_id)}
+                    onClick={() => acceptOffer(off)}
                   >
                     Accept
                   </button>
