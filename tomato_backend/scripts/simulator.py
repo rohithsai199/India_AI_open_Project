@@ -106,10 +106,10 @@ async def run_simulation(client: httpx.AsyncClient, num_orders: int = 200, num_r
         )
         return order["id"]
 
-    # Run in batches of 25 to avoid overwhelming local SQLite connections
-    for start in range(0, num_orders, 25):
+    # Run in batches of 10 to avoid overwhelming free-tier single-CPU instances
+    for start in range(0, num_orders, 10):
         batch = await asyncio.gather(
-            *[create_and_ready(i) for i in range(start, min(start + 25, num_orders))]
+            *[create_and_ready(i) for i in range(start, min(start + 10, num_orders))]
         )
         created_orders.extend(batch)
 
@@ -177,7 +177,7 @@ async def main():
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 await run_simulation(client, args.orders, args.riders)
     else:
-        async with httpx.AsyncClient(base_url=args.base_url, timeout=30.0) as client:
+        async with httpx.AsyncClient(base_url=args.base_url, timeout=60.0) as client:
             await run_simulation(client, args.orders, args.riders)
 
 

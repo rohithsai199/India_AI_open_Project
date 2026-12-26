@@ -13,7 +13,7 @@ connect_args = {"check_same_thread": False, "timeout": 30} if is_sqlite else {}
 engine_kwargs = (
     {"poolclass": NullPool}
     if is_sqlite
-    else {"pool_size": 30, "max_overflow": 70, "pool_pre_ping": True}
+    else {"pool_size": 10, "max_overflow": 10, "pool_pre_ping": True}
 )
 engine = create_engine(
     db_url,
