@@ -55,6 +55,16 @@ app.include_router(payments.router)
 app.include_router(support.router)
 
 
+@app.get("/", tags=["System"])
+def root():
+    return {
+        "service": "Tomato Live Dispatch & Tracking API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
 @app.get("/health", tags=["System"])
 def health():
     return {"status": "ok", "service": "tomato-live"}
